@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XMPro 桌面版</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="nav-rail">
+      <div class="brand">
+        <div class="brand-badge">XM</div>
+        <div class="brand-title">XMPro</div>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="discover">
+          <span class="nav-icon">🏠</span><span>发现</span>
+        </button>
+        <button class="nav-item" data-view="history">
+          <span class="nav-icon">🕒</span><span>历史</span>
+        </button>
+        <button class="nav-item" data-view="search">
+          <span class="nav-icon">🔍</span><span>搜索</span>
+        </button>
+        <button class="nav-item" data-view="listening">
+          <span class="nav-icon">📚</span><span>书单</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙️</span><span>账号与设置</span>
+        </button>
+      </nav>
+      <div class="rail-footer">
+        <div id="account-pill" class="account-pill" title="点击管理账号">未登录</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <!-- Discover View -->
+      <section id="view-discover" class="view active">
+        <header class="view-header">
+          <div class="chip-bar" id="channel-chips"></div>
+          <button class="btn btn-tonal" id="btn-refresh-home">刷新</button>
+        </header>
+        <div class="chip-bar sub-chips" id="sub-tab-chips"></div>
+        <div id="discover-body" class="scroll-body"></div>
+      </section>
+
+      <!-- Search View -->
+      <section id="view-search" class="view">
+        <header class="view-header search-header">
+          <input id="search-input" class="search-input" type="search" placeholder="搜索有声书、专辑或声音…" />
+          <div class="seg-group">
+            <button class="seg-btn active" data-kind="album">专辑</button>
+            <button class="seg-btn" data-kind="track">声音</button>
+          </div>
+          <button class="btn btn-primary" id="btn-search">搜索</button>
+        </header>
+        <div id="search-body" class="scroll-body"></div>
+      </section>
+
+      <!-- History View -->
+      <section id="view-history" class="view">
+        <header class="view-header">
+          <h2 class="header-title">收听历史</h2>
+          <div class="spacer"></div>
+          <button class="btn btn-tonal" id="btn-refresh-history">刷新</button>
+        </header>
+        <div id="history-body" class="scroll-body"></div>
+      </section>
+
+      <!-- Listening Shelf View -->
+      <section id="view-listening" class="view">
+        <header class="view-header">
+          <div class="chip-bar" id="listening-tabs">
+            <button class="chip active" data-tab="subscriptions">订阅</button>
+            <button class="chip" data-tab="updates">听更新</button>
+            <button class="chip" data-tab="favorites">收藏</button>
+            <button class="chip" data-tab="bookmarks">书签</button>
+          </div>
+          <button class="btn btn-tonal" id="btn-refresh-listening">刷新</button>
+        </header>
+        <div id="listening-body" class="scroll-body"></div>
+      </section>
+
+      <!-- Album Detail View -->
+      <section id="view-album" class="view">
+        <header class="view-header">
+          <button class="btn btn-tonal" id="btn-album-back">← 返回</button>
+          <span id="album-header-title" class="header-title"></span>
+          <div class="spacer"></div>
+          <button class="btn btn-tonal" id="btn-album-order">正序</button>
+          <button class="btn btn-primary" id="btn-album-sub">订阅</button>
+        </header>
+        <div id="album-body" class="scroll-body"></div>
+      </section>
+
+      <!-- Settings & Account View -->
+      <section id="view-settings" class="view">
+        <header class="view-header">
+          <h2 class="header-title">账号与设置</h2>
+          <div class="spacer"></div>
+          <button class="btn btn-danger" id="btn-shutdown-app">彻底退出服务</button>
+        </header>
+        <div id="settings-body" class="scroll-body settings-grid"></div>
+      </section>
+    </main>
+
+    <!-- Collapsible Queue Drawer -->
+    <aside id="queue-drawer" class="queue-drawer hidden">
+      <div class="drawer-header">
+        <strong>待播队列 (<span id="queue-count">0</span>)</strong>
+        <button class="icon-btn" id="btn-close-queue" title="关闭">✕</button>
+      </div>
+      <div id="queue-list" class="queue-list"></div>
+    </aside>
+
+    <!-- Bottom Player Bar -->
+    <footer class="player-bar">
+      <div class="player-meta">
+        <img id="player-cover" class="player-cover" alt="" referrerpolicy="no-referrer" />
+        <div class="player-info">
+          <div id="player-title" class="player-title">未在播放</div>
+          <div id="player-sub" class="player-sub">选择任意专辑或声音开始收听</div>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="player-controls">
+          <button class="icon-btn" id="btn-prev" title="上一集">⏮</button>
+          <button class="play-btn" id="btn-play" title="播放 / 暂停 (空格)">▶</button>
+          <button class="icon-btn" id="btn-next" title="下一集">⏭</button>
+        </div>
+        <div class="progress-row">
+          <span id="time-cur" class="time-text">00:00</span>
+          <input id="seek-bar" type="range" min="0" max="1000" value="0" />
+          <span id="time-dur" class="time-text">00:00</span>
+        </div>
+      </div>
+
+      <div class="player-actions">
+        <select id="sel-speed" class="mini-select" title="倍速">
+          <option value="0.5">0.5×</option>
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option>
+          <option value="2">2.0×</option>
+          <option value="2.5">2.5×</option>
+          <option value="3">3.0×</option>
+        </select>
+        <select id="sel-sleep" class="mini-select" title="定时关闭">
+          <option value="0">定时</option>
+          <option value="15">15分</option>
+          <option value="30">30分</option>
+          <option value="60">60分</option>
+          <option value="-1">播完本集</option>
+        </select>
+        <button class="icon-btn" id="btn-bookmark" title="添加书签">🔖</button>
+        <button class="icon-btn" id="btn-fav" title="收藏当前声音">♡</button>
+        <input id="vol-bar" class="vol-bar" type="range" min="0" max="100" value="100" title="音量" />
+        <button class="icon-btn" id="btn-queue" title="待播队列">☰</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <audio id="audio-el" preload="auto"></audio>
+  <script src="/app.js"></script>
+</body>
+</html>

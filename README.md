@@ -1,3 +1,6 @@
+> [!NOTE]
+> 本仓库派生自原作者 **[angusdevgo/XMPro](https://github.com/angusdevgo/XMPro)**，在保持 `android/` 原版代码零修改的前提下新增了 **Windows 桌面版**，详见 [desktop/README.md](desktop/README.md)。
+
 <div align="center">
   <img width="140" height="140" src="assets/branding/xmpro.png" alt="XMPro">
   <h1>XMPro</h1>
