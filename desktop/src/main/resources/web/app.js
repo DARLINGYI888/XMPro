@@ -1004,7 +1004,14 @@
         toast('已收藏当前声音');
       } catch (e) { toast(e.message); }
     };
-    $('#btn-queue').onclick = () => $('#queue-drawer').classList.toggle('hidden');
+    $('#btn-queue').onclick = () => {
+      const drawer = $('#queue-drawer');
+      drawer.classList.toggle('hidden');
+      if (!drawer.classList.contains('hidden')) {
+        const active = $('#queue-list .queue-item.active');
+        if (active) requestAnimationFrame(() => active.scrollIntoView({ block: 'center' }));
+      }
+    };
     $('#btn-close-queue').onclick = () => $('#queue-drawer').classList.add('hidden');
     $('#btn-shutdown-app').onclick = async () => {
       if (!confirm('确定要彻底关闭 XMPro 本地服务吗？')) return;

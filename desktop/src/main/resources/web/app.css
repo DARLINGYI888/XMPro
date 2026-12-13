@@ -211,8 +211,9 @@ textarea.input-area { width: 100%; min-height: 76px; resize: vertical; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 16px; border-bottom: 1px solid var(--border);
 }
-.queue-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.queue-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .queue-item {
+  flex-shrink: 0; line-height: 1.45;
   padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
