@@ -1,0 +1,126 @@
+name: Desktop Windows Release
+
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label (e.g. desktop-v0.1.0)'
+        required: false
+        default: 'desktop-dev'
+      create_release:
+        description: 'Publish as GitHub Release (requires a tag-like version, e.g. desktop-v0.1.0)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $ver = $env:GITHUB_REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
+            $ver = '${{ inputs.version }}'
+          } else {
+            $ver = "desktop-$(git rev-parse --short HEAD)"
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build desktop backend
+        shell: cmd
+        run: android\gradlew.bat -p desktop installDist --no-daemon
+
+      - name: Build native WebView2 shell
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\shell\build-shell.ps1
+
+      - name: Assemble self-contained portable package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ steps.meta.outputs.version }}'
+          $pkgName = "XMPro-Desktop-$ver-windows-x64"
+          $stageRoot = Join-Path $PWD "dist\$pkgName"
+          $zipPath = Join-Path $PWD "dist\$pkgName.zip"
+          $sumPath = Join-Path $PWD "dist\SHA256SUMS.txt"
+
+          if (Test-Path dist) { Remove-Item dist -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
+
+          Copy-Item 'desktop\build\install\xmpro-desktop\lib' (Join-Path $stageRoot 'lib') -Recurse -Force
+          Copy-Item 'desktop\build\install\xmpro-desktop\shell' (Join-Path $stageRoot 'shell') -Recurse -Force
+          Copy-Item 'desktop\xmpro.ico' (Join-Path $stageRoot 'xmpro.ico') -Force
+          Copy-Item 'desktop\launch-xmpro.vbs' (Join-Path $stageRoot 'XMPro.vbs') -Force
+
+          $shortcutBat = @'
+          @echo off
+          setlocal
+          set "DIR=%~dp0"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'XMPro.lnk')); $lnk.TargetPath = 'wscript.exe'; $lnk.Arguments = '\"' + '%DIR%XMPro.vbs' + '\"'; $lnk.WorkingDirectory = '%DIR%'; $lnk.IconLocation = '%DIR%xmpro.ico,0'; $lnk.Save()"
+          echo Desktop shortcut created!
+          pause
+          '@
+          Set-Content -Path (Join-Path $stageRoot 'create-shortcut.bat') -Value $shortcutBat -Encoding Ascii
+
+          $jlink = Join-Path $env:JAVA_HOME 'bin\jlink.exe'
+          & $jlink `
+            --add-modules java.base,java.desktop,java.logging,java.naming,jdk.httpserver,jdk.crypto.ec `
+            --strip-debug `
+            --no-man-pages `
+            --no-header-files `
+            --compress=2 `
+            --output (Join-Path $stageRoot 'runtime')
+          if ($LASTEXITCODE -ne 0) { throw "jlink failed with exit code $LASTEXITCODE" }
+
+          Compress-Archive -Path $stageRoot -DestinationPath $zipPath -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $pkgName.zip" | Out-File -FilePath $sumPath -Encoding ascii
+          Write-Host "Built portable package: $zipPath"
+          Get-Item $zipPath | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length / 1MB, 2)}}
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XMPro-Desktop-${{ steps.meta.outputs.version }}-windows-x64
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.create_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.version }}
+          name: XMPro Desktop ${{ steps.meta.outputs.version }}
+          body: |
+            ## XMPro Windows 桌面便携版（免装 JDK）
+
+            > 基于原作者 [angusdevgo/XMPro](https://github.com/angusdevgo/XMPro) 构建，遵循 AGPL-3.0-or-later 开源协议。
+
+            ### 使用方法
+            1. 下载并解压 `XMPro-Desktop-*-windows-x64.zip`
+            2. 双击 `XMPro.vbs` 无黑框静默启动（关闭窗口自动最小化到系统托盘）
+            3. 可选：双击 `create-shortcut.bat` 在桌面创建带图标的快捷方式
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt

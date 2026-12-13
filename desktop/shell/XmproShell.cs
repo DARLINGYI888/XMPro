@@ -224,8 +224,15 @@ sealed class XmproForm : Form
         try
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            string icoPath = Path.GetFullPath(Path.Combine(exeDir, "..", "..", "..", "..", "xmpro.ico"));
-            if (File.Exists(icoPath)) return new Icon(icoPath);
+            string[] candidates = new[]
+            {
+                Path.GetFullPath(Path.Combine(exeDir, "..", "xmpro.ico")),
+                Path.GetFullPath(Path.Combine(exeDir, "..", "..", "..", "..", "xmpro.ico")),
+            };
+            foreach (string icoPath in candidates)
+            {
+                if (File.Exists(icoPath)) return new Icon(icoPath);
+            }
             var assoc = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             if (assoc != null) return assoc;
         }
