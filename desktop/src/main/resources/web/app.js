@@ -278,28 +278,65 @@
 
   // -------------------------------------------------------------------- Album
 
-  async function openAlbum(albumId, page = 1) {
+  async function openAlbum(albumId, page = 1, focusTrackNumber = null) {
     state.albumPage = page;
     switchView('album');
     $('#album-body').innerHTML = '<div class="empty-state">正在加载专辑…</div>';
     try {
-      const qs = new URLSearchParams({
-        id: String(albumId),
-        page: String(page),
-        pageSize: '100',
-        asc: String(state.albumAsc),
-      });
-      const data = await api(`/api/album?${qs}`);
+      const fetchAlbumPage = async (p) => {
+        const qs = new URLSearchParams({
+          id: String(albumId),
+          page: String(p),
+          pageSize: '100',
+          asc: String(state.albumAsc),
+        });
+        return api(`/api/album?${qs}`);
+      };
+      let data = await fetchAlbumPage(page);
+      if (focusTrackNumber && !data.tracks.some((t) => String(t.number) === String(focusTrackNumber))) {
+        try {
+          const t = state.currentTrack;
+          const cqs = new URLSearchParams({
+            albumId: String(albumId),
+            trackId: String(focusTrackNumber),
+            title: String(t?.title || ''),
+          });
+          const ctx = await api(`/api/album/context?${cqs}`);
+          if (Array.isArray(ctx.tracks) && ctx.tracks.length) {
+            const exactOrd = (Math.max(1, ctx.page || 1) - 1) * (ctx.pageSize || 200) + (ctx.index || 0) + 1;
+            const exactPage = Math.max(1, Math.floor((exactOrd - 1) / 100) + 1);
+            if (exactPage !== page) {
+              state.albumPage = exactPage;
+              data = await fetchAlbumPage(exactPage);
+            }
+          }
+        } catch (_) {
+          // Keep initial page if context lookup fails
+        }
+      }
       state.album = data;
       $('#album-header-title').textContent = data.album.title || '专辑详情';
       $('#btn-album-order').textContent = state.albumAsc ? '正序' : '倒序';
-      renderAlbum(data);
+      renderAlbum(data, focusTrackNumber);
     } catch (e) {
       $('#album-body').innerHTML = `<div class="empty-state">加载专辑失败：${esc(e.message)}</div>`;
     }
   }
 
-  function renderAlbum(data) {
+  async function openAlbumAtCurrentTrack() {
+    const t = state.currentTrack;
+    if (!t?.album_id) return;
+    state.albumAsc = true;
+    let ord = Number(t.order_no || t.episode || 0);
+    if (!ord && t.title) {
+      const m = t.title.match(/第\s*(\d+)\s*[集章回话讲期]/);
+      if (m) ord = Number(m[1]);
+    }
+    const page = ord > 0 ? Math.floor((ord - 1) / 100) + 1 : 1;
+    await openAlbum(t.album_id, page, t.number);
+  }
+
+  function renderAlbum(data, focusTrackNumber = null) {
     const a = data.album;
     const total = data.total || a.total || data.tracks.length;
     const ranges = [];
@@ -309,9 +346,13 @@
       const end = Math.min(total, p * 100);
       ranges.push(`<button class="range-btn ${p === data.page ? 'active' : ''}" data-apage="${p}">${start}-${end}</button>`);
     }
+    const fallbackCover = (data.tracks.find((t) => t.cover_url)?.cover_url)
+      || (state.currentTrack && String(state.currentTrack.album_id) === String(a.id) ? state.currentTrack.cover_url : '')
+      || '';
+    const coverUrl = a.coverUrl || fallbackCover;
     $('#album-body').innerHTML = `
       <div class="album-hero">
-        <img src="${esc(a.coverUrl || '')}" referrerpolicy="no-referrer" alt="" />
+        <img src="${esc(coverUrl)}" referrerpolicy="no-referrer" alt="" />
         <div class="album-hero-info">
           <h2 class="album-hero-title">${esc(a.title)}</h2>
           <div class="muted">${esc(a.artist || '未知主播')} · 共 ${total} 集</div>
@@ -327,6 +368,15 @@
       b.onclick = () => openAlbum(a.id, Number(b.dataset.apage));
     });
     bindTrackRows($('#album-body'), data.tracks);
+    if (focusTrackNumber) {
+      const idx = data.tracks.findIndex((t) => String(t.number) === String(focusTrackNumber));
+      if (idx >= 0) {
+        const row = $('#album-body').querySelector(`.list-row[data-tidx="${idx}"]`);
+        if (row) {
+          requestAnimationFrame(() => row.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        }
+      }
+    }
   }
 
   function trackRowHtml(t, idx, extraSub = '') {
@@ -875,9 +925,9 @@
 
     // Player controls
     $('.player-meta').style.cursor = 'pointer';
-    $('.player-meta').title = '点击查看所属专辑';
+    $('.player-meta').title = '点击查看所属专辑并定位到当前集';
     $('.player-meta').onclick = () => {
-      if (state.currentTrack?.album_id) openAlbum(state.currentTrack.album_id);
+      openAlbumAtCurrentTrack();
     };
     $('#btn-play').onclick = () => {
       if (!state.currentTrack) return toast('请先选择要播放的声音');
